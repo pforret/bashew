@@ -15,18 +15,15 @@ bash script / project creator
 
 ## ⏳ TL;DR
 
-to create a new stand-alone **SCRIPT** (just a xyz.sh script), with option parsing, color output (cf `1.`)
+| I want ...                                                                  | Command          | Details |
+|-----------------------------------------------------------------------------|------------------|---------|
+| one stand-alone **SCRIPT** (just a xyz.sh), with option parsing and color output | `bashew script`  | cf `1.` |
+| a new script **PROJECT** (a folder with the script, README, CI/CD)             | `bashew project` | cf `2.` |
+| a **REPO** based on the bashew template that I just created or cloned          | `./bashew.sh init` | cf `3.` |
 
-        bashew.sh script
-    
-to create a new standalone script **PROJECT** (in a folder, with README) (cf `2.`)
+`bashew` and `bashew.sh` are the same program: `bashew` is the name you get after installation (see below),
+`./bashew.sh` is how you run it inside a cloned repo.
 
-        bashew.sh project
-
-to initialize a bashew-based **REPO** with CI/CD you just cloned (cf `3.`)
-
-        bashew init
-     
 ## 🎯 Features
 
 ### Self-contained
@@ -56,27 +53,38 @@ to initialize a bashew-based **REPO** with CI/CD you just cloned (cf `3.`)
 ## 🔥 Usage
 
 ```ini
-Program: bashew 1.18.2 by peter@forret.com
-Updated: May  1 16:49:18 2022
-Description: package_description
+Program: bashew 1.22.1 by peter@forret.com
+Updated: Sep 20 13:52:23 2026
+Description: bash script / project creator
 Usage: bashew [-h] [-q] [-v] [-f] [-l <log_dir>] [-t <tmp_dir>] [-n <name>] <action>
 Flags, options and parameters:
     -h|--help        : [flag] show usage [default: off]
     -q|--quiet       : [flag] no output [default: off]
     -v|--verbose     : [flag] output more [default: off]
     -f|--force       : [flag] do not ask for confirmation (always yes) [default: off]
-    -l|--log_dir <?> : [option] folder for debug files   [default: /Users/pforret/log/bashew]
+    -l|--log_dir <?> : [option] folder for IO:debug files   [default: $HOME/log/bashew]
     -t|--tmp_dir <?> : [option] folder for temp files  [default: /tmp/bashew]
     -n|--name <?>    : [option] name of new script or project
     <action>         : [parameter] action to perform: script/project/init/update
 ```
 
+| Action    | What it does                                                        |
+|-----------|---------------------------------------------------------------------|
+| `script`  | create a new stand-alone script (`new` is an alias)                 |
+| `project` | create a new folder with script, README, CHANGELOG, LICENSE, CI/CD  |
+| `init`    | turn a fresh copy of the bashew repo into your own script repo      |
+| `update`  | update bashew itself to the latest version (`git pull`)             |
+
 ### 1. create new bash script (without repo)
-```shell
-bashew.sh script                    # will interactively ask for author & script details
-bashew.sh -f script                 # will create new script with random name
-bashew.sh -f -n "../list.sh" script # will create new script ../list.sh
+```console
+$ bashew script                    # will interactively ask for author & script details
+or
+$ bashew -f script                 # will create new script with random name
+or
+$ bashew -f -n "../list.sh" script # will create new script ../list.sh
 ```
+
+`bashew script` never overwrites: if the file already exists, it stops with an error (also with `-f`).
 
 Example:
 ```console
@@ -116,13 +124,25 @@ CHANGELOG.md README.md VERSION.md LICENSE .gitignore .env.example bounden_brawle
 
 ### 3. create a bash script repo, with CI/CD, with README, with tests, with versioning ... 
 
-* on [github.com/pforret/bashew](https://github.com/pforret/bashew), click on '**Use this template**'
-* then clone your new repo
+First get your own copy of the bashew repo, in one of 2 ways:
+
+* **with a GitHub template**: on [github.com/pforret/bashew](https://github.com/pforret/bashew), click on '**Use this template**', then clone your new repo
 ```console
 $ git clone https://github.com/<you>/<your repo>.git
 $ cd <your repo>
+```
+* **with a plain git clone** (for a repo that is not, or not yet, on GitHub)
+```console
+$ git clone --depth=1 https://github.com/pforret/bashew.git <newname>
+$ cd <newname>
+```
+
+Then initialise it:
+```console
 $ ./bashew.sh init             # will ask for details and initialise/clean up the repo
 ```
+`init` creates `<your repo>.sh`, `README.md`, `CHANGELOG.md`, `VERSION.md`, `LICENSE`, `.gitignore` and `.env.example`,
+and removes bashew's own files (`bashew.sh`, `template/`, `docs/`, `assets/`, bashew's tests, ...).
 
 #### and then, if you have [setver.sh](https://github.com/pforret/setver):
 ```console
@@ -130,20 +150,13 @@ $ setver push          # will commit and push new code
 $ setver new patch     # will set new version to 0.0.1
 $ setver set 1.0.0     # when your first working version is committed
 ```
-  
-### 4. git clone into new repo
-```console
-$ git clone --depth=1 https://github.com/pforret/bashew.git <newname>
-$ cd <newname>
-$ ./bashew.sh init             # will ask for details and iniialise/clean up the repo
-```
 
 ## 🚀 Installation
 
 * manually
 ````console
 $ git clone https://github.com/pforret/bashew.git
-$ ln -s bashew/bashew.sh /usr/local/bin
+$ ln -s "$(pwd)/bashew/bashew.sh" /usr/local/bin/bashew
 ````
     
 * or with [basher](https://github.com/basherpm/basher) package manager

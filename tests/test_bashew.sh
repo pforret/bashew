@@ -28,6 +28,20 @@ test_3_create_normal_script() {
   rm -fr "$temp_folder"
 }
 
+test_4_script_does_not_overwrite() {
+  # an existing file should never be overwritten, also not with -f
+  local temp_folder current_folder
+  temp_folder="./test.$RANDOM"
+  current_folder=$(pwd)
+  mkdir "$temp_folder"
+  cd "$temp_folder" || exit
+  echo "KEEP" > existing.sh
+  assert_fails "\"$root_script\" -q -f -n existing.sh script 2> /dev/null"
+  assert_equals "KEEP" "$(cat existing.sh)"
+  cd "$current_folder" || exit
+  rm -fr "$temp_folder"
+}
+
 test_1_show_option_verbose() {
   # script without parameters should give usage info
   assert_equals 1 "$("$template_script" 2>&1 | grep -c "VERBOSE")"

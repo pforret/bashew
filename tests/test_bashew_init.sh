@@ -35,7 +35,23 @@ test_2_script_exists() {
   assert "test -e ./$rnd_name"
 }
 
+test_4_env_example_exists() {
+  assert "test -e ./.env.example"
+}
+
+test_5_bashew_files_are_gone() {
+  assert_fails "test -e ./docs" "docs/ should be removed"
+  assert_fails "test -e ./mkdocs.yml" "mkdocs.yml should be removed"
+  assert_fails "test -e ./CLAUDE.md" "CLAUDE.md should be removed"
+  assert_fails "test -e ./template" "template/ should be removed"
+  assert_fails "grep -q pforret/bashew CONTRIBUTING.md" "CONTRIBUTING.md should point to the new repo"
+}
+
 test_3_script_executes() {
   assert "./$rnd_name"
+}
+
+teardown_suite() {
+  cd "$root_folder/tests" || exit
   rm -fr "$temp_folder"
 }

@@ -139,6 +139,21 @@ delete_stuff() {
   fi
 }
 
+replace_in_file() {
+  # $1 = file, $2 = literal text to find, $3 = replacement
+  [[ -f "$1" ]] || return 0
+  local temp_file="$1.tmp"
+  awk -v find="$2" -v repl="$3" '
+    {
+      out = ""
+      while ((pos = index($0, find)) > 0) {
+        out = out substr($0, 1, pos - 1) repl
+        $0 = substr($0, pos + length(find))
+      }
+      print out $0
+    }' "$1" > "$temp_file" && mv "$temp_file" "$1"
+}
+
 main() {
   IO:debug "Program: $script_basename $script_version"
   IO:debug "Updated: $script_modified"
@@ -160,6 +175,12 @@ main() {
         random_name="$(random_word)_$(random_word).sh"
         IO:debug "Using [$random_name] as name"
         get_author_data "./$random_name"
+      fi
+      # never overwrite an existing file, not even with --force (same rule as for 'project')
+      if [[ -e "$new_name" ]]; then
+        IO:alert "File [$new_name] already exists, cannot create a new script there"
+        trap - INT TERM EXIT
+        exit 1
       fi
       IO:announce "Creating script $new_name ..."
       # shellcheck disable=SC2154
@@ -219,12 +240,13 @@ main() {
       get_author_data "./$new_name"
       IO:announce "Creating script $new_name ..."
       # shellcheck disable=SC2154
-      for file in template/*.md template/LICENSE template/.gitignore template/.gitignore; do
+      for file in template/*.md template/LICENSE template/.gitignore template/.env.example; do
         bfile=$(basename "$file")
         ((quiet)) || echo -n "$bfile "
         new_file="./$bfile"
         rm -f "$new_file"
         copy_and_replace "$file" "$new_file"
+        git add "$new_file" # .env.example is new, and 'git commit -a' would skip it
       done
       copy_and_replace "$script_install_folder/template/$model.sh" "$new_name"
       chmod +x "$new_name"
@@ -247,6 +269,12 @@ main() {
       delete_stuff .tmp
       delete_stuff log
       delete_stuff doc
+      delete_stuff docs
+      delete_stuff mkdocs.yml
+      delete_stuff CLAUDE.md
+      # these 2 files are generic, but they point to the bashew repo and its author
+      replace_in_file CONTRIBUTING.md "pforret/bashew" "$author_username/$clean_name"
+      replace_in_file CODE_OF_CONDUCT.md "peter@forret.com" "$author_email"
       IO:debug "Delete script [bashew.sh] ..."
       (
         sleep 1
@@ -483,7 +511,7 @@ flag_set() { [[ "$1" -gt 0 ]]; }
 show_usage() {
   IO:print "Program: ${col_grn}$script_basename $script_version${col_reset} by ${col_ylw}$script_author${col_reset}"
   IO:print "Updated: ${col_grn}$script_modified${col_reset}"
-  IO:print "Description: package_description"
+  IO:print "Description: bash script / project creator"
   echo -n "Usage: $script_basename"
   list_options |
     awk '

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - put requirements/dependencies in separate file
 - ADD: `Tool:pick` - pick one option from a list (lines on stdin) with fzf, gum or a bash menu, with optional "other: ..." free-text answer, default (used with -f or without terminal) and timeout
 - ADD: `Os:has_tty` - check if there is a terminal to interact with
+- FIX: `bashew script` no longer overwrites an existing file (stops with an error, also with `-f`)
+- FIX: `bashew init` also creates `.env.example`
+- FIX: `bashew init` also removes `docs/`, `mkdocs.yml` and `CLAUDE.md`, and points `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` to the new repo and author
+- MOD: README.md: one overview table, the 2 ways to get to `init` merged, usage block up to date, `new` alias documented
 
 ## [1.20.2] - 2023-04-22
 ### Added/changed
