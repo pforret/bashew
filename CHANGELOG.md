@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - put requirements/dependencies in separate file
 - ADD: `Tool:pick` - pick one option from a list (lines on stdin) with fzf, gum or a bash menu, with optional "other: ..." free-text answer, default (used with -f or without terminal) and timeout
 - ADD: `Os:has_tty` - check if there is a terminal to interact with
+- ADD: `IO:fatal` - error message + stop with exit code 1, and `IO:stop` - message + stop without error (exit code 0)
+- MOD: `IO:die` is now an alias of `IO:fatal` and stops with exit code **1** (was 0): scripts that used `IO:die` for a normal stop should use `IO:stop`
+- MOD: the error trap keeps the real exit code (e.g. 3 for `exit 3`, 130 for Ctrl-C, 143 for TERM) and no longer shows "ERROR 0" after a plain `exit 0`
+- FIX: `IO:fatal`/`IO:die` and `IO:alert` messages are also shown with `-Q`
+- MOD: `bashew project` on an existing folder stops with exit code 1
 - FIX: `bashew script` no longer overwrites an existing file (stops with an error, also with `-f`)
 - FIX: `bashew init` also creates `.env.example`
 - FIX: `bashew init` also removes `docs/`, `mkdocs.yml` and `CLAUDE.md`, and points `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` to the new repo and author

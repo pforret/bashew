@@ -23,5 +23,5 @@ test_no_parameters_shows_usage() {
 test_usage_shows_option_verbose() {
   # script without parameters should show option -v or --verbose
   assert_equals 1 "$("$root_script" 2>&1 | grep -c "Usage")"
-  assert_equals 1 "$("$root_script" 2>&1 | grep -c "verbose")"
+  assert_equals 1 "$("$root_script" 2>&1 | grep -ci "verbose")"
 }

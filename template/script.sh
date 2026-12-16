@@ -17,9 +17,14 @@
 ###                 update  => update the script to the latest version (git pull)
 ###
 ### OPTIONS/FLAGS become variables:
-###   flag|f|FORCE|...        => $FORCE (0 or 1)
-###   option|o|output|...|x   => $output (default "x")
+###   flag|f|force|...        => $force (0 or 1)
+###   option|O|OUTPUT|...|x   => $OUTPUT (default "x")
 ###   param|1|input|...       => $input (required positional arg)
+###
+### NAMING RULE for flags/options:
+###   UPPERCASE (QUIET, VERBOSE, LOG_DIR, OUTPUT, ...) => can get a default from a .env file
+###   lowercase (help, force, ...)                     => command line only, IGNORED in .env files
+###   e.g. -f/--force skips all confirmations: OK when typed, dangerous as a default in .env
 ###
 ### ENV FILES: Automatically loaded in order (later files override earlier):
 ###   1. <script_folder>/.env
@@ -33,7 +38,7 @@
 ###   Os:require "awk"                      => check for awk, suggest: brew install awk
 ###   Os:require "convert" "imagemagick"    => check for convert, suggest: brew install imagemagick
 ###   Os:require "prog" "pip install prog"  => check for prog, suggest: pip install prog
-###   With -f/--FORCE flag: auto-installs missing binaries instead of dying
+###   With -f/--force flag: auto-installs missing binaries instead of dying
 ###
 ### IO FUNCTIONS and effect of --QUIET (-Q) and --VERBOSE (-V):
 ###   IO:print "msg"   : normal output (stdout)     - hidden by -Q
@@ -41,10 +46,12 @@
 ###   IO:success "msg" : success message (stdout)   - hidden by -Q
 ###   IO:announce "msg": announcement + 1s pause    - hidden by -Q
 ###   IO:alert "msg"   : warning message (stderr)   - always shown
-###   IO:die "msg"     : error message + exit       - always shown
+###   IO:fatal "msg"   : error message + exit 1     - always shown
+###   IO:die "msg"     : alias of IO:fatal          - always shown
+###   IO:stop "msg"    : message + exit 0 (no error)- hidden by -Q
 ###   IO:progress "msg": overwriting progress line  - hidden by -Q
 ###   IO:log "msg"     : append to $log_file        - not affected by -Q/-V
-###   IO:confirm "?"   : ask y/N question           - skipped (=yes) with -f/--FORCE
+###   IO:confirm "?"   : ask y/N question           - skipped (=yes) with -f/--force
 ###
 ### STRING FUNCTIONS:
 ###   Str:trim "  text  "                => "text" (remove leading/trailing whitespace)
@@ -56,6 +63,7 @@
 ###   Str:title "hello world"            => "HelloWorld"
 ###   Str:title "hello world" "_"        => "Hello_World"
 ###   Str:digest 8 <<< "text"            => "d3b07384" (MD5 hash, first N chars)
+###   Str:mask "API_KEY" "abc"           => "*****" (hide values of PASSWORD/KEY/TOKEN/SECRET keys)
 ### ==============================================================================
 
 ### Created by author_name ( author_username ) on meta_today
@@ -75,9 +83,12 @@ function Option:config() {
   ### param  => positional arg: 1=required, ?=optional, n=multiple
   ### choice => positional arg with validation against allowed values
   ###
+  ### NAMING: lowercase name (help, force) = command line only, ignored in .env files
+  ###         UPPERCASE name (QUIET, LOG_DIR) = can also be set in a .env file
+  ###
   ### Examples:
-  ###   flag|v|VERBOSE|show debug info          => $VERBOSE (0/1)
-  ###   option|o|output|output file|out.txt     => $output (default: out.txt)
+  ###   flag|V|VERBOSE|show debug info          => $VERBOSE (0/1)
+  ###   option|O|OUTPUT|output file|out.txt     => $OUTPUT (default: out.txt)
   ###   list|t|tag|add tags                     => ${tag[@]}
   ###   param|1|input|input file                => $input (required)
   ###   param|?|extra|optional arg              => $extra (optional)
@@ -87,7 +98,7 @@ function Option:config() {
 flag|h|help|show usage
 flag|Q|QUIET|no output
 flag|V|VERBOSE|also show debug messages
-flag|f|FORCE|do not ask for confirmation (always yes)
+flag|f|force|do not ask for confirmation (always yes)
 option|L|LOG_DIR|folder for log files |$HOME/log/$script_prefix
 option|T|TMP_DIR|folder for temp files|/tmp/$script_prefix
 choice|1|action|action to perform|action1,action2,check,env,install,update
@@ -151,7 +162,7 @@ function Script:main() {
     ;;
 
   *)
-    IO:die "action [$action] not recognized"
+    IO:fatal "action [$action] not recognized"
     ;;
   esac
   IO:log "[$script_basename] ended after $SECONDS secs"
@@ -162,7 +173,7 @@ function Script:main() {
 #####################################################################
 ## Put your helper scripts here
 ## Available variables: all flags/options from Option:config()
-## Useful functions: IO:print, IO:debug, IO:die, IO:success, IO:confirm
+## Useful functions: IO:print, IO:debug, IO:fatal, IO:stop, IO:success, IO:confirm
 ##                   Os:require "binary" [install_cmd], Os:tempfile [ext]
 #####################################################################
 
@@ -206,16 +217,16 @@ temp_files=()
 # removed -e because it made basic [[ testing ]] difficult
 set -uo pipefail
 IFS=$'\n\t'
-FORCE=0
+force=0
 help=0
 
 #to enable VERBOSE even before option parsing
 VERBOSE=0
-[[ $# -gt 0 ]] && [[ $1 == "-v" ]] && VERBOSE=1
+[[ $# -gt 0 ]] && [[ $1 == "-V" ]] && VERBOSE=1
 
 #to enable QUIET even before option parsing
 QUIET=0
-[[ $# -gt 0 ]] && [[ $1 == "-q" ]] && QUIET=1
+[[ $# -gt 0 ]] && [[ $1 == "-Q" ]] && QUIET=1
 
 txtReset=""
 txtError=""
@@ -275,14 +286,28 @@ function IO:debug() {
   true
 }
 
-function IO:die() {
-  IO:print "${txtError}${char_fail} $script_basename${txtReset}: $*" >&2
+function IO:fatal() {
+  # show an error message (always, also with -Q) and stop the script with exit code 1
+  printf '%b\n' "${txtError}${char_fail} $script_basename${txtReset}: $*" >&2
   Os:beep
-  Script:exit
+  Script:exit 1
+}
+
+function IO:die() {
+  # alias of IO:fatal (exit code 1), kept for older scripts
+  IO:fatal "$@"
+}
+
+function IO:stop() {
+  # show a message (hidden by -Q) and stop the script WITHOUT error: exit code 0
+  # e.g. [[ -f "$output" ]] && IO:stop "[$output] already exists - nothing to do"
+  [[ -n "$*" ]] && IO:print "${txtInfo}${char_succes}${txtReset}  $*"
+  Script:exit 0
 }
 
 function IO:alert() {
-  IO:print "${txtWarn}${char_alert}${txtReset}: ${txtUnderline}$*${txtReset}" >&2
+  # always shown, also with -Q
+  printf '%b\n' "${txtWarn}${char_alert}${txtReset}: ${txtUnderline}$*${txtReset}" >&2
 }
 
 function IO:success() {
@@ -327,7 +352,7 @@ function IO:countdown() {
 
 ### interactive
 function IO:confirm() {
-  ((FORCE)) && return 0
+  ((force)) && return 0
   read -r -p "$1 [y/N] " -n 1
   echo " "
   [[ $REPLY =~ ^[Yy]$ ]]
@@ -412,7 +437,7 @@ function Tool:pick() {
   #   prompt : text shown with the list (default: "Pick one:")
   #   other  : when non-empty, an extra option with this label is added ("1" = "other: ...")
   #            choosing it lets the user type their own answer, which is returned instead
-  #   default: returned when no choice can be made: on timeout, when FORCE is set,
+  #   default: returned when no choice can be made: on timeout, when force is set,
   #            or when there is no terminal to ask on (cron, CI, ...); defaults to the first option
   #   timeout: seconds to wait for a choice before returning the default (0 = wait forever)
   # uses fzf if available, otherwise gum, otherwise a bash-only numbered menu
@@ -432,7 +457,7 @@ function Tool:pick() {
   [[ -n "$other_option" ]] && options+=("$other_option")
 
   # non-interactive: forced, or no terminal to ask on -> use the default
-  if ((FORCE)) || ! Os:has_tty; then
+  if ((force)) || ! Os:has_tty; then
     echo "$default"
     return 0
   fi
@@ -604,6 +629,17 @@ function Str:title() {
     cut -c1-50
 }
 
+function Str:mask() {
+  # Str:mask <key> <value> : the value, or ***** when the key name looks like a secret
+  # e.g. Str:mask AMAZON_API_KEY abc123 => *****  (key contains PASSWORD, KEY, TOKEN or SECRET, any case)
+  local key="${1^^}"
+  if [[ "$key" == *PASSWORD* || "$key" == *KEY* || "$key" == *TOKEN* || "$key" == *SECRET* ]]; then
+    printf '%s' "*****"
+  else
+    printf '%s' "${2:-}"
+  fi
+}
+
 function Str:digest() {
   local length=${1:-6}
   if [[ -n $(command -v md5sum) ]]; then
@@ -618,7 +654,7 @@ function Str:digest() {
 # Gha: function should only be run inside of a Github Action
 
 function Gha:finish() {
-  [[ -z "${RUNNER_OS:-}" ]] && IO:die "This should only run inside a Github Action, don't run it on your machine"
+  [[ -z "${RUNNER_OS:-}" ]] && IO:fatal "This should only run inside a Github Action, don't run it on your machine"
   local timestamp message
   git config user.name "Bashew Runner"
   git config user.email "actions@users.noreply.github.com"
@@ -632,13 +668,33 @@ function Gha:finish() {
   IO:success "Commit OK!"
 }
 
-trap "IO:die \"ERROR \$? after \$SECONDS seconds \n\
-\${error_prefix} last command : '\$BASH_COMMAND' \" \
-\$(< \$script_install_path awk -v lineno=\$LINENO \
-'NR == lineno {print \"\${error_prefix} from line \" lineno \" : \" \$0}')" INT TERM EXIT
+# when the script stops without Script:exit (an 'exit N', a signal ...), Script:on_exit shows what happened
+# the exit status is passed first, before any other command can change $?
+trap 'Script:on_exit $? $LINENO "$BASH_COMMAND"' EXIT
+trap 'Script:on_exit 130 $LINENO "$BASH_COMMAND"' INT
+trap 'Script:on_exit 143 $LINENO "$BASH_COMMAND"' TERM
 # cf https://askubuntu.com/questions/513932/what-is-the-bash-command-variable-good-for
 
+Script:on_exit() {
+  # $1 = exit status, $2 = line number, $3 = last command
+  local status="${1:-0}"
+  local lineno="${2:-0}"
+  local last_command="${3:-}"
+  # a plain 'exit 0' is not an error: just clean up
+  ((status == 0)) && Script:exit 0
+  local source_line=""
+  # in an EXIT trap, bash often reports line 1, which tells nothing
+  ((lineno > 1)) && [[ -f "${script_install_path:-}" ]] && source_line=$(awk -v lineno="$lineno" 'NR == lineno {print}' "$script_install_path")
+  printf '%b\n' "${txtError}${char_fail} $script_basename${txtReset}: ERROR $status after $SECONDS seconds" >&2
+  printf '%b\n' "${error_prefix} last command : '$last_command'" >&2
+  [[ -n "$source_line" ]] && printf '%b\n' "${error_prefix} from line $lineno : $source_line" >&2
+  Os:beep
+  Script:exit "$status"
+}
+
 Script:exit() {
+  # clean up and stop the script; $1 = exit code (default 0)
+  local exit_code="${1:-0}"
   local temp_file
   for temp_file in "${temp_files[@]-}"; do
     [[ -f "$temp_file" ]] && (
@@ -647,8 +703,8 @@ Script:exit() {
     )
   done
   trap - INT TERM EXIT
-  IO:debug "$script_basename finished after $SECONDS seconds"
-  exit 0
+  IO:debug "$script_basename finished after $SECONDS seconds (exit code $exit_code)"
+  exit "$exit_code"
 }
 
 Script:check_version() {
@@ -855,29 +911,34 @@ Script:show_tips() {
 }
 
 Script:check() {
-  local name
-  if [[ -n $(Option:filter flag) ]]; then
+  local option_name
+  # [env] generates a .env file: leave out the lowercase (= command line only) flags/options
+  local hide="^help$"
+  [[ "${action,,}" == "env" ]] && hide="[a-z]"
+  if grep -q -v "$hide" < <(Option:filter flag); then
     IO:print "## ${txtInfo}boolean flags${txtReset}:"
     Option:filter flag |
-      grep -v help |
-      while read -r name; do
-        declare -p "$name" | cut -d' ' -f3-
+      grep -v "$hide" |
+      while read -r option_name; do
+        declare -p "$option_name" | cut -d' ' -f3-
       done
   fi
 
-  if [[ -n $(Option:filter option) ]]; then
+  if grep -q -v "$hide" < <(Option:filter option); then
     IO:print "## ${txtInfo}option defaults${txtReset}:"
     Option:filter option |
-      while read -r name; do
-        declare -p "$name" | cut -d' ' -f3-
+      grep -v "$hide" |
+      while read -r option_name; do
+        declare -p "$option_name" | cut -d' ' -f3-
       done
   fi
 
-  if [[ -n $(Option:filter list) ]]; then
+  if grep -q -v "$hide" < <(Option:filter list); then
     IO:print "## ${txtInfo}list options${txtReset}:"
     Option:filter list |
-      while read -r name; do
-        declare -p "$name" | cut -d' ' -f3-
+      grep -v "$hide" |
+      while read -r option_name; do
+        declare -p "$option_name" | cut -d' ' -f3-
       done
   fi
 
@@ -887,8 +948,8 @@ Script:check() {
     else
       IO:print "## ${txtInfo}parameters${txtReset}:"
       Option:filter param |
-        while read -r name; do
-          declare -p "$name" | cut -d' ' -f3-
+        while read -r option_name; do
+          declare -p "$option_name" | cut -d' ' -f3-
         done
     fi
   fi
@@ -899,8 +960,8 @@ Script:check() {
     else
       IO:print "## ${txtInfo}choice${txtReset}:"
       Option:filter choice |
-        while read -r name; do
-          declare -p "$name" | cut -d' ' -f3-
+        while read -r option_name; do
+          declare -p "$option_name" | cut -d' ' -f3-
         done
     fi
   fi
@@ -1035,13 +1096,17 @@ function Option:parse() {
       if echo "$save_option" | grep shift >>/dev/null; then
         local save_var
         save_var=$(echo "$save_option" | cut -d= -f1)
-        IO:debug "$config_icon parameter: ${save_var}=$2"
+        if [[ "$save_option" == *"#noshow"* ]]; then
+          IO:debug "$config_icon parameter: ${save_var}=*****"
+        else
+          IO:debug "$config_icon parameter: ${save_var}=$(Str:mask "$save_var" "${2:-}")"
+        fi
       else
         IO:debug "$config_icon flag: $save_option"
       fi
       eval "$save_option"
     else
-      IO:die "cannot interpret option [$1]"
+      IO:fatal "cannot interpret option [$1]"
     fi
     shift
   done
@@ -1067,19 +1132,19 @@ function Option:parse() {
     option_list=$(xargs <<<"$choices")
     option_count=$(wc <<<"$choices" -w | xargs)
     IO:debug "$config_icon Expect : $option_count choice(s): $option_list"
-    [[ $# -eq 0 ]] && IO:die "need the choice(s) [$option_list]"
+    [[ $# -eq 0 ]] && IO:fatal "need the choice(s) [$option_list]"
 
     local choices_list
     local valid_choice
     local param
     for param in $choices; do
-      [[ $# -eq 0 ]] && IO:die "need choice [$param]"
-      [[ -z "$1" ]] && IO:die "need choice [$param]"
+      [[ $# -eq 0 ]] && IO:fatal "need choice [$param]"
+      [[ -z "$1" ]] && IO:fatal "need choice [$param]"
       IO:debug "$config_icon Assign : $param=$1"
       # check if choice is in list
       choices_list=$(Option:config | awk -F"|" -v choice="$param" '$1 == "choice" && $3 = choice {print $5}')
       valid_choice=$(tr <<<"$choices_list" "," "\n" | grep "$1")
-      [[ -z "$valid_choice" ]] && IO:die "choice [$1] is not valid, should be in list [$choices_list]"
+      [[ -z "$valid_choice" ]] && IO:fatal "choice [$1] is not valid, should be in list [$choices_list]"
 
       eval "$param=\"$1\""
       shift
@@ -1097,11 +1162,11 @@ function Option:parse() {
     option_list=$(xargs <<<"$single_params")
     option_count=$(wc <<<"$single_params" -w | xargs)
     IO:debug "$config_icon Expect : $option_count single parameter(s): $option_list"
-    [[ $# -eq 0 ]] && IO:die "need the parameter(s) [$option_list]"
+    [[ $# -eq 0 ]] && IO:fatal "need the parameter(s) [$option_list]"
 
     for param in $single_params; do
-      [[ $# -eq 0 ]] && IO:die "need parameter [$param]"
-      [[ -z "$1" ]] && IO:die "need parameter [$param]"
+      [[ $# -eq 0 ]] && IO:fatal "need parameter [$param]"
+      [[ -z "$1" ]] && IO:fatal "need parameter [$param]"
       IO:debug "$config_icon Assign : $param=$1"
       eval "$param=\"$1\""
       shift
@@ -1137,8 +1202,8 @@ function Option:parse() {
     multi_count=$(Option:config | grep -c 'param|n|')
     multi_param=$(Option:config | grep 'param|n|' | cut -d'|' -f3)
     IO:debug "$config_icon Expect : $multi_count multi parameter: $multi_param"
-    ((multi_count > 1)) && IO:die "cannot have >1 'multi' parameter: [$multi_param]"
-    ((multi_count > 0)) && [[ $# -eq 0 ]] && IO:die "need the (multi) parameter [$multi_param]"
+    ((multi_count > 1)) && IO:fatal "cannot have >1 'multi' parameter: [$multi_param]"
+    ((multi_count > 0)) && [[ $# -eq 0 ]] && IO:fatal "need the (multi) parameter [$multi_param]"
     # save the rest of the params in the multi param
     if [[ -n "$*" ]]; then
       IO:debug "$config_icon Assign : $multi_param=$*"
@@ -1147,7 +1212,7 @@ function Option:parse() {
   else
     multi_count=0
     multi_param=""
-    [[ $# -gt 0 ]] && IO:die "cannot interpret extra parameters"
+    [[ $# -gt 0 ]] && IO:fatal "cannot interpret extra parameters"
   fi
 }
 
@@ -1168,13 +1233,13 @@ function Os:require() {
   install_instructions="$install_package $1"
   [[ $words -eq 1 ]] && install_instructions="$install_package $2"
   [[ $words -gt 1 ]] && install_instructions="${2:-}"
-  if ((FORCE)); then
+  if ((force)); then
     IO:announce "Installing [$1] ..."
     eval "$install_instructions"
   else
     IO:alert "1) install package  : $install_instructions"
     IO:alert "2) check path       : export PATH=\"[path of your binary]:\$PATH\""
-    IO:die "Missing program/script [$binary]"
+    IO:fatal "Missing program/script [$binary]"
   fi
 }
 
@@ -1263,7 +1328,7 @@ function Script:meta() {
   [[ -n "${KSH_VERSION:-}" ]] && shell_brand="ksh" && shell_version="$KSH_VERSION"
   IO:debug "$info_icon Shell type : $shell_brand - version $shell_version"
   if [[ "$shell_brand" == "bash" && "${BASH_VERSINFO:-0}" -lt 4 ]]; then
-    IO:die "Bash version 4 or higher is required - current version = ${BASH_VERSINFO:-0}"
+    IO:fatal "Bash version 4 or higher is required - current version = ${BASH_VERSINFO:-0}"
   fi
 
   os_kernel=$(uname -s)
@@ -1379,7 +1444,18 @@ function Os:import_env() {
       local clean_file
       clean_file=$(Os:clean_env "$env_file")
       # shellcheck disable=SC1090
-      source "$clean_file" && rm "$clean_file"
+      source "$clean_file"
+      if ((VERBOSE)); then
+        # list the values that were loaded, but hide passwords/keys/tokens
+        local env_line env_key
+        while IFS= read -r env_line; do
+          [[ "$env_line" == \#* || "$env_line" != *=* ]] && continue
+          env_key="${env_line%%=*}"
+          env_key="${env_key#export }"
+          IO:debug "$config_icon   $env_key=$(Str:mask "$env_key" "${!env_key:-}")"
+        done <"$clean_file"
+      fi
+      rm "$clean_file"
     fi
   done
 }
@@ -1387,9 +1463,13 @@ function Os:import_env() {
 function Os:clean_env() {
   local input="$1"
   local output="$1.__.sh"
-  [[ ! -f "$input" ]] && IO:die "Input file [$input] does not exist"
+  [[ ! -f "$input" ]] && IO:fatal "Input file [$input] does not exist"
   IO:debug "$clean_icon Clean dotenv: [$output]"
-  awk <"$input" '
+  # flags/options with a lowercase name (help, force ...) can only be set on the command line:
+  # e.g. force=1 in a .env file would make every call skip the confirmations
+  local cli_only
+  cli_only=$(Option:config | awk -F"|" '$1 ~ /^(flag|option|list|secret)$/ && $3 != toupper($3) {printf " %s", $3}')
+  awk <"$input" -v cli_only="$cli_only " '
       function ltrim(s) { sub(/^[ \t\r\n]+/, "", s); return s }
       function rtrim(s) { sub(/[ \t\r\n]+$/, "", s); return s }
       function trim(s) { return rtrim(ltrim(s)); }
@@ -1399,6 +1479,11 @@ function Os:clean_env() {
           equal=index($0, "=");
           key=trim(substr($0,1,equal-1));
           val=trim(substr($0,equal+1));
+          name=key; sub(/^export[ \t]+/, "", name);
+          if(index(cli_only, " " name " ") > 0){
+            print "# ignored: [" name "] is command line only"
+            next
+          }
           if(match(val,/^".*"$/) || match(val,/^\047.*\047$/)){
             print key "=" val
           } else {
@@ -1407,14 +1492,19 @@ function Os:clean_env() {
         }
       }
   ' >"$output"
+  local ignored
+  grep "^# ignored: " "$output" |
+    while read -r ignored; do
+      IO:debug "$config_icon $input: ${ignored#\# }"
+    done
   echo "$output"
 }
 
 IO:initialize # output settings
 Script:meta   # find installation folder
 
-[[ $run_as_root == 1 ]] && [[ $UID -ne 0 ]] && IO:die "user is $USER, MUST be root to run [$script_basename]"
-[[ $run_as_root == -1 ]] && [[ $UID -eq 0 ]] && IO:die "user is $USER, CANNOT be root to run [$script_basename]"
+[[ $run_as_root == 1 ]] && [[ $UID -ne 0 ]] && IO:fatal "user is $USER, MUST be root to run [$script_basename]"
+[[ $run_as_root == -1 ]] && [[ $UID -eq 0 ]] && IO:fatal "user is $USER, CANNOT be root to run [$script_basename]"
 
 Option:initialize # set default values for flags & options
 Os:import_env     # load .env, .<prefix>.env, <prefix>.env (script folder + cwd)

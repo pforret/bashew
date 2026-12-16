@@ -13,18 +13,19 @@ package_description
 ## 🔥 Usage
 
 ```
-Program : package_name  by author@email.com
-Version : v0.0.1 (Apr 22 16:07:13 2023)
+Program : package_name.sh  by author@email.com
+Version : v0.0.1
 Purpose : package_description
-Usage   : package_name [-h] [-q] [-v] [-f] [-l <log_dir>] [-t <tmp_dir>] <action>
+Usage   : package_name.sh [-h] [-Q] [-V] [-f] [-L <LOG_DIR>] [-T <TMP_DIR>] <action> <input?>
 Flags, options and parameters:
     -h|--help        : [flag] show usage [default: off]
-    -q|--quiet       : [flag] no output [default: off]
-    -v|--verbose     : [flag] also show debug messages [default: off]
+    -Q|--QUIET       : [flag] no output [default: off]
+    -V|--VERBOSE     : [flag] also show debug messages [default: off]
     -f|--force       : [flag] do not ask for confirmation (always yes) [default: off]
-    -l|--log_dir <?> : [option] folder for log files   [default: /Users/pforret/log/script]
-    -t|--tmp_dir <?> : [option] folder for temp files  [default: /tmp/script]
-    <action>         : [choice] action to perform  [options: action1,action2,check,env,update]
+    -L|--LOG_DIR <?> : [option] folder for log files   [default: $HOME/log/package_name]
+    -T|--TMP_DIR <?> : [option] folder for temp files  [default: /tmp/package_name]
+    <action>         : [choice] action to perform  [options: action1,action2,check,env,install,update]
+    <input>          : [parameter] input file/text (optional)
                                   
 ### TIPS & EXAMPLES
 * use package_name action1 to ...
@@ -37,6 +38,8 @@ Flags, options and parameters:
   package_name env > .env
 * use package_name update to update to the latest version
   package_name update
+* use package_name install to install dependencies and set up bash completion
+  package_name install
 * >>> bash script created with pforret/bashew
 * >>> for bash development, also check out pforret/setver and pforret/progressbar
 ```
@@ -52,14 +55,25 @@ Flags, options and parameters:
 
 ## 🚀 Installation
 
-with [basher](https://github.com/basherpm/basher)
+### with [basher](https://github.com/basherpm/basher) (recommended)
+
+This repo needs no extra packaging: as soon as it is on GitHub, it can be installed with the
+[basher](https://github.com/basherpm/basher) package manager, which clones it and puts the script in your `$PATH`.
 
 	$ basher install author_username/package_name
 
-or with `git`
+To get a newer version later:
+
+	$ basher upgrade author_username/package_name
+
+### with `git`
 
 	$ git clone https://github.com/author_username/package_name.git
 	$ cd package_name
+	$ ./package_name.sh install
+
+`install` installs the programs the script requires, links the script into a folder of your `$PATH`
+and sets up bash/zsh completion. After a `basher install` you can run it too: it then skips the link, which basher already made.
 
 ## 📝 Acknowledgements
 

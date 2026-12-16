@@ -83,10 +83,10 @@ function Option:config() {
 flag|h|help|show usage
 flag|Q|QUIET|no output
 flag|V|VERBOSE|also show debug messages
-flag|f|FORCE|do not ask for confirmation (always yes)
+flag|f|force|do not ask for confirmation (always yes)
 option|L|LOG_DIR|folder for log files |$HOME/log/$script_prefix
 option|T|TMP_DIR|folder for temp files|/tmp/$script_prefix
-option|w|width|image width for resizing|1200
+option|W|WIDTH|image width for resizing|1200
 choice|1|action|action to perform|get,convert,check,env,update
 param|?|input|input file/text
 " -v -e '^#' -e '^\s*$'
@@ -97,8 +97,8 @@ param|?|input|input file/text
 
 | Type | Short | Long | Description | Default | Choices |
 |------|-------|------|-------------|---------|---------|
-| `flag` | `f` | `FORCE` | do not ask for confirmation | *(0/off)* | |
-| `option` | `w` | `width` | image width | `1200` | |
+| `flag` | `f` | `force` | do not ask for confirmation | *(0/off)* | |
+| `option` | `W` | `WIDTH` | image width | `1200` | |
 | `list` | `t` | `tag` | add tags | | |
 | `param` | `1` | `input` | input file *(required)* | | |
 | `param` | `?` | `extra` | extra arg *(optional)* | | |
@@ -106,11 +106,20 @@ param|?|input|input file/text
 
 **How each type works:**
 
-- **`flag`** - Boolean. `-f` or `--FORCE` sets `$FORCE=1` (default: `0`). Always has short and long form.
-- **`option`** - Text value. `-w 800` or `--width 800` sets `$width=800`. Has a default value.
+- **`flag`** - Boolean. `-f` or `--force` sets `$force=1` (default: `0`). Always has short and long form.
+- **`option`** - Text value. `-W 800` or `--WIDTH 800` sets `$WIDTH=800`. Has a default value.
 - **`list`** - Array. `-t foo -t bar` sets `${tag[@]}=("foo" "bar")`. Can be specified multiple times.
 - **`param`** - Positional argument. `1` = required, `?` = optional, `n` = multiple.
 - **`choice`** - Positional argument validated against a comma-separated list of allowed values.
+
+**Naming rule: UPPERCASE or lowercase?**
+
+- **UPPERCASE** flags/options (`QUIET`, `VERBOSE`, `LOG_DIR`, `WIDTH` ...) can also get their default from a `.env` file.
+- **lowercase** flags/options (`help`, `force` ...) can only be set on the command line: they are **ignored** in a `.env` file,
+  and `<script> env` leaves them out.
+- Why: `-f/--force` skips every confirmation. Typing `-f` is a conscious choice, but `force=1` in a `.env` file would make
+  every plain call do the dangerous things without asking. So anything that should never be a silent default gets a lowercase name.
+- The short letter follows the case of the long name: `-Q|--QUIET`, `-f|--force`.
 
 ### Step 2: Implement Actions in `Script:main()`
 
@@ -136,7 +145,7 @@ function Script:main() {
     Script:git_pull      # built-in: git pull for updates
     ;;
   *)
-    IO:die "action [$action] not recognized"
+    IO:fatal "action [$action] not recognized"
     ;;
   esac
   IO:log "[$script_basename] ended after $SECONDS secs"
@@ -167,7 +176,7 @@ function do_get() {
 function do_convert() {
   IO:log "convert"
   Os:require "ffmpeg"
-  [[ ! -f "$input" ]] && IO:die "Input file [$input] not found"
+  [[ ! -f "$input" ]] && IO:fatal "Input file [$input] not found"
   IO:print "Converting $input ..."
   # your conversion logic here
 }
@@ -265,10 +274,12 @@ param|?|input|input URL
 | `IO:success "msg"` | Success message with checkmark | Hidden by `-Q/--QUIET` |
 | `IO:announce "msg"` | Announcement + 1-second pause | Hidden by `-Q/--QUIET` |
 | `IO:alert "msg"` | Warning to stderr | Always shown |
-| `IO:die "msg"` | Error message + exit script | Always shown |
+| `IO:fatal "msg"` | Error message + exit script with code 1 | Always shown |
+| `IO:die "msg"` | Alias of `IO:fatal` (exit code 1) | Always shown |
+| `IO:stop "msg"` | Message + exit script without error (code 0) | Hidden by `-Q/--QUIET` |
 | `IO:progress "msg"` | Overwriting progress line | Hidden by `-Q/--QUIET` |
 | `IO:log "msg"` | Append to `$log_file` | Not affected by flags |
-| `IO:confirm "question"` | Ask y/N question | Skipped (=yes) with `-f/--FORCE` |
+| `IO:confirm "question"` | Ask y/N question | Skipped (=yes) with `-f/--force` |
 | `IO:question "q" "default"` | Ask question, return answer | |
 | `IO:countdown N "msg"` | Countdown timer | |
 
@@ -278,7 +289,7 @@ param|?|input|input URL
 Os:require "binary"                          # die if binary not found
 Os:require "convert" "imagemagick"           # die if not found, suggest package
 Os:require "prog" "pip install prog"         # custom install instruction
-# With -f/--FORCE: auto-installs missing binaries instead of dying
+# With -f/--force: auto-installs missing binaries instead of dying
 
 Os:folder "/path" 30                         # create folder, cleanup files >30 days
 Os:tempfile "txt"                            # create temp file (auto-deleted on exit)
@@ -343,7 +354,9 @@ SECRET_PASSWORD=abcd1234
 SOURCE_FOLDER=$HOME/sources
 ```
 
-Options defined in `Option:config()` can be overridden in `.env` files. For example, if your script defines `option|w|width|...|1200`, you can set `width=800` in your `.env` file.
+Options defined in `Option:config()` with an UPPERCASE name can be overridden in `.env` files. For example, if your script defines `option|W|WIDTH|...|1200`, you can set `WIDTH=800` in your `.env` file. Lowercase options and flags (`help`, `force`) are command line only and are ignored in `.env` files.
+
+With `-V/--VERBOSE`, every value loaded from a `.env` file is listed; values of keys that contain `PASSWORD`, `KEY`, `TOKEN` or `SECRET` (any case) are shown as `*****` (e.g. `AMAZON_API_KEY=*****`). The same goes for those options given on the command line, and for `secret` options.
 
 ## Available Script Variables
 
@@ -403,7 +416,7 @@ function do_delete() {
     rm -rf "$folder"/*
     IO:success "Files deleted"
   fi
-  # With -f/--FORCE flag, confirmation is skipped (auto-yes)
+  # With -f/--force flag, confirmation is skipped (auto-yes)
 }
 ```
 

@@ -23,13 +23,20 @@ IO:confirm "Delete intermediate file?"
 ### IO:debug()
 ```shell
 IO:debug "Saving to cache ./cache/file.113.txt"
-# print debug text (only if -v/--verbose was specified)
+# print debug text (only if -V/--VERBOSE was specified)
 ```
 
 ### IO:die()
 ```shell
 IO:die "Input is not correctly formatted"
-# print error message and stop script
+# alias of IO:fatal: print error message and stop script with exit code 1
+```
+
+### IO:fatal()
+```shell
+IO:fatal "Input is not correctly formatted"
+# print error message (on stderr, also with -Q) and stop script with exit code 1
+# note: inside a command substitution $(...), it only stops that subshell
 ```
 
 ### IO:log()
@@ -41,7 +48,7 @@ IO:log "Operation ended after $SECONDS seconds"
 ### IO:print()
 ```shell
 IO:print "output: ./export/names.220315.csv"
-# show text (except if -q/--quiet was specified)
+# show text (except if -Q/--QUIET was specified)
 ```
 
 ### IO:progress()
@@ -55,6 +62,12 @@ IO:progress "Now processing file #13 ..."
 IO:question "What is your name?" "(unknown)"
 # ask a question and return the answer
 name=$(IO:question "What is your name?" "(unknown)")
+```
+
+### IO:stop()
+```shell
+[[ -f "$output" ]] && IO:stop "[$output] already exists - nothing to do"
+# print message (hidden by -Q) and stop script WITHOUT error: exit code 0
 ```
 
 ### IO:success()
@@ -133,6 +146,14 @@ Str:lower "Some Text"
 # convert text to lower case: "INTÉRNÀTIONAL" -> "intérnàtional"
 ```
 
+### Str:mask()
+```shell
+Str:mask AMAZON_API_KEY "abc123"
+# *****  (the value is hidden when the key contains PASSWORD, KEY, TOKEN or SECRET, any case)
+Str:mask SOURCE_FOLDER "/data"
+# /data
+```
+
 ### Str:slugify()
 ```shell
 Str:slugify "Some text"
@@ -185,7 +206,7 @@ Tool:pick "Pick a color:" "" "green" 30 <<< $'red\ngreen\nblue'      # 'green' w
 # parameters: [prompt] [other] [default] [timeout]
 #   other  : when non-empty, an extra option with this label is added ("1" = "other: ...");
 #            choosing it lets the user type their own answer, which is returned instead
-#   default: returned when no choice can be made: on timeout, with -f/--FORCE,
+#   default: returned when no choice can be made: on timeout, with -f/--force,
 #            or when there is no terminal (cron, CI, ...); defaults to the first option
 #   timeout: seconds to wait for a choice before returning the default (0 = wait forever)
 # returns 1 (with empty output) when there are no options or the user cancels

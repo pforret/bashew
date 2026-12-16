@@ -2,4 +2,5 @@
 
 | ID | Status | Title |
 |----|--------|-------|
-| D1  | accepted | [Lowercase option names are command-line only, never loaded from .env](2026-12-16.lowercase-option-names-are-command-line.md) |
+| D1  | accepted | [IO:fatal exits 1, IO:stop exits 0, IO:die is an alias of IO:fatal](2026-12-16.io-fatal-exits-1-io-stop.md) |
+| D2  | accepted | [Lowercase option names are command-line only, never loaded from .env](2026-12-16.lowercase-option-names-are-command-line.md) |

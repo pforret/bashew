@@ -16,17 +16,19 @@ setup_suite() {
   rnd_name="P$RANDOM"
   temp_folder="/tmp/bashew/$rnd_name"
   mkdir -p "$temp_folder"
-  cp -r "$root_folder"/* "$temp_folder/"
+  cp -R "$root_folder"/* "$temp_folder/"
 
   cd "$temp_folder" || exit
   git init &> /dev/null
   git add . &> /dev/null
   git commit -m "First commit" &> /dev/null
-  ./bashew -q -n "$rnd_name" -f init
+  ./bashew -Q -n "$rnd_name" -f init
+  init_status=$?
 }
 
 test_1_bashew_init() {
-  assert "./bashew -q -n $rnd_name -f init"
+  # the init in setup_suite should have succeeded (a 2nd init would fail: template/ is gone)
+  assert_equals 0 "$init_status" "bashew init should exit with 0"
 }
 
 test_2_script_exists() {

@@ -44,7 +44,7 @@ bash script / project creator
 
 ### [batteries included](docs/features.md)
 * read multiple `.env` configuration files
-* predefined `--quiet` (no output) and `--verbose` (more output) modes
+* predefined `--QUIET` (no output) and `--VERBOSE` (more output) modes
 * folder for temporary files (with automatic cleanup)
 * folder for log files (with automatic cleanup)
 * correct determination of script installation folder (resolve symbolic links)
@@ -53,19 +53,39 @@ bash script / project creator
 ## 🔥 Usage
 
 ```ini
-Program: bashew 1.22.1 by peter@forret.com
-Updated: Sep 20 13:52:23 2026
-Description: bash script / project creator
-Usage: bashew [-h] [-q] [-v] [-f] [-l <log_dir>] [-t <tmp_dir>] [-n <name>] <action>
+Program : bashew  by peter@forret.com
+Version : v1.22.2
+Purpose : create new bash scripts and projects, with option parsing, .env loading and a function library
+Usage   : bashew [-h] [-Q] [-V] [-f] [-L <LOG_DIR>] [-T <TMP_DIR>] [-n <name>] <action>
 Flags, options and parameters:
     -h|--help        : [flag] show usage [default: off]
-    -q|--quiet       : [flag] no output [default: off]
-    -v|--verbose     : [flag] output more [default: off]
+    -Q|--QUIET       : [flag] no output [default: off]
+    -V|--VERBOSE     : [flag] also show debug messages [default: off]
     -f|--force       : [flag] do not ask for confirmation (always yes) [default: off]
-    -l|--log_dir <?> : [option] folder for IO:debug files   [default: $HOME/log/bashew]
-    -t|--tmp_dir <?> : [option] folder for temp files  [default: /tmp/bashew]
+    -L|--LOG_DIR <?> : [option] folder for log files   [default: $HOME/log/bashew]
+    -T|--TMP_DIR <?> : [option] folder for temp files  [default: /tmp/bashew]
     -n|--name <?>    : [option] name of new script or project
-    <action>         : [parameter] action to perform: script/project/init/update
+    <action>         : [choice] action to perform  [options: script,new,project,init,update,check,env,install]
+
+### TIPS & EXAMPLES
+* use bashew script to create a new stand-alone script (interactive)
+  bashew script
+* use bashew -f -n <name> script to create a new script without questions
+  bashew -f -n ../list.sh script
+* use bashew project to create a new bash script repo (interactive)
+  bashew project
+* use bashew init to initialize this repo as a new project (when generated from the 'bashew' template repo)
+  bashew init
+* use bashew check to check if this script is ready to execute and what values the options/flags are
+  bashew check
+* use bashew env to generate an example .env file
+  bashew env > .env
+* use bashew update to update to the latest version
+  bashew update
+* use bashew install to install dependencies and set up bash completion
+  bashew install
+* >>> bash script created with pforret/bashew
+* >>> for bash development, also check out pforret/setver and pforret/progressbar
 ```
 
 | Action    | What it does                                                        |
@@ -74,6 +94,9 @@ Flags, options and parameters:
 | `project` | create a new folder with script, README, CHANGELOG, LICENSE, CI/CD  |
 | `init`    | turn a fresh copy of the bashew repo into your own script repo      |
 | `update`  | update bashew itself to the latest version (`git pull`)             |
+| `check`   | show the flags/options and the programs bashew needs                |
+| `env`     | print an example `.env` (only the UPPERCASE options)                |
+| `install` | install required programs, symlink bashew in the PATH, completion   |
 
 ### 1. create new bash script (without repo)
 ```console

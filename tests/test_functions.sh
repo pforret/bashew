@@ -68,9 +68,9 @@ test_pick_non_interactive_returns_default() {
   fake fzf 'echo should-not-be-called'
   assert_equals "red" "$(Tool:pick "Color?" <<< $'red\ngreen\nblue')"
   assert_equals "blue" "$(Tool:pick "Color?" "" "blue" <<< $'red\ngreen\nblue')"
-  # FORCE flag (-f) -> same, even with a terminal
+  # force flag (-f) -> same, even with a terminal
   fake Os:has_tty true
-  assert_equals "green" "$(FORCE=1 Tool:pick "Color?" 1 "green" <<< $'red\ngreen\nblue')"
+  assert_equals "green" "$(force=1 Tool:pick "Color?" 1 "green" <<< $'red\ngreen\nblue')"
 }
 
 test_pick_with_fzf() {
@@ -125,3 +125,39 @@ test_pick_with_timeout() {
   fake fzf 'sed -n 2p'
   assert_equals "green" "$(Tool:pick "Color?" "" "" 30 <<< $'red\ngreen\nblue')"
 }
+
+test_clean_env_ignores_lowercase_options() {
+  # lowercase flags/options (help, force) are command line only: a .env file cannot set them
+  local env_file clean_file
+  env_file="$(mktemp)"
+  printf 'force=1\nhelp=1\nexport force=1\nQUIET=1\napi_key=abc\n' > "$env_file"
+  clean_file="$(Os:clean_env "$env_file")"
+  assert_equals 0 "$(grep -c -E '^(export )?(force|help)=' "$clean_file")" "force/help should be dropped"
+  assert_equals 1 "$(grep -c '^QUIET="1"' "$clean_file")" "uppercase option should be kept"
+  assert_equals 1 "$(grep -c '^api_key="abc"' "$clean_file")" "non-option key should be kept"
+  rm -f "$env_file" "$clean_file"
+}
+
+test_mask_hides_secret_values() {
+  assert_equals "*****" "$(Str:mask AMAZON_API_KEY abc123)"
+  assert_equals "*****" "$(Str:mask db_password secret)"
+  assert_equals "*****" "$(Str:mask GITHUB_TOKEN ghp_x)"
+  assert_equals "*****" "$(Str:mask client_secret s3cr3t)"
+  assert_equals "/data" "$(Str:mask SOURCE_FOLDER /data)"
+}
+
+test_fatal_exits_with_error() {
+  assert_status_code 1 "bash -c 'source ../template/script.sh; IO:fatal oops' 2> /dev/null"
+  # IO:die is an alias of IO:fatal
+  assert_status_code 1 "bash -c 'source ../template/script.sh; IO:die oops' 2> /dev/null"
+  # the error message is shown on stderr, also with -Q
+  assert_equals 1 "$(bash -c 'source ../template/script.sh; QUIET=1; IO:fatal oops' 2>&1 >/dev/null | grep -c oops)"
+}
+
+test_stop_exits_without_error() {
+  assert_status_code 0 "bash -c 'source ../template/script.sh; IO:stop done' > /dev/null"
+  assert_equals 1 "$(bash -c 'source ../template/script.sh; IO:stop "nothing to do"' | grep -c "nothing to do")"
+  # hidden by -Q
+  assert_equals "" "$(bash -c 'source ../template/script.sh; QUIET=1; IO:stop "nothing to do"')"
+}
+

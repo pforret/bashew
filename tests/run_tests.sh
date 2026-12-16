@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 script_path=$(dirname "$0")
 script_path=$(cd -P "$script_path" && pwd)
-tested=0
 
 clear
 # check if bash_unit is installed
