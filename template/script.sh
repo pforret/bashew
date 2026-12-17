@@ -4,6 +4,7 @@
 ### 1. define the flags/options/parameters and defaults you need in Option:config()
 ### 2. implement the different verbs in Script:main() directly or with helper functions do_action1
 ### 3. implement helper functions you defined in previous step
+### (global variables of your own go in the "Put your own variables here" section, before Option:config)
 ### ==============================================================================
 ###
 ### FOR LLMs: QUICK REFERENCE
@@ -25,6 +26,10 @@
 ###   UPPERCASE (QUIET, VERBOSE, LOG_DIR, OUTPUT, ...) => can get a default from a .env file
 ###   lowercase (help, force, ...)                     => command line only, IGNORED in .env files
 ###   e.g. -f/--force skips all confirmations: OK when typed, dangerous as a default in .env
+###
+### YOUR OWN VARIABLES: used in 1 function only => 'local' variable in that function
+###                     changeable with -X/--<OPTION> => flag/option/param in Option:config
+###                     otherwise (global) => "Put your own variables here" section (before Option:config)
 ###
 ### ENV FILES: Automatically loaded in order (later files override earlier):
 ###   1. <script_folder>/.env
@@ -73,6 +78,23 @@ readonly script_author="author@email.com"
 readonly script_created="meta_today"
 readonly run_as_root=-1 # run_as_root: 0 = don't check anything / 1 = script MUST run as root / -1 = script MAY NOT run as root
 readonly script_description="package_description"
+
+#####################################################################
+## Put your own variables here (optional)
+## For each variable, decide where it belongs:
+## 1. only used inside one function? => make it a 'local' variable in that function()
+## 2. should the user be able to change it with -X/--<OPTION> (or in a .env file)?
+##    => add it as a flag/option/param to Option:config()
+## 3. otherwise: it is a global variable => put it here
+##    note: this part runs first, so options, .env values and script data ($script_prefix ...)
+##    are not known yet; a global that depends on them is set at the start of Script:main()
+## don't reuse names of the library below (action, force, help, QUIET, VERBOSE, log_file,
+##   execution_day, piped, sourced, unicode, separator, script_*, os_*, shell_*, git_repo_*,
+##   install_package, temp_files, txt*, char_*, *_icon, error_prefix)
+#####################################################################
+
+# readonly default_quality=85
+# readonly allowed_extensions="jpg,png,webp"
 
 function Option:config() {
   ### SYNTAX: type|short|long|description[|default][|choices]

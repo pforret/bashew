@@ -58,6 +58,8 @@ Every bashew-generated script has this structure:
 ┌─────────────────────────────────────────────┐
 │  Header: version, author, description       │  ← metadata
 ├─────────────────────────────────────────────┤
+│  Your own variables (optional)              │  ← your global variables
+├─────────────────────────────────────────────┤
 │  Option:config()                            │  ← define flags/options/params
 ├─────────────────────────────────────────────┤
 │  Script:main()                              │  ← main logic with case/esac
@@ -68,6 +70,19 @@ Every bashew-generated script has this structure:
 │  Bashew library (IO:, Os:, Str:, Tool:)     │  ← embedded library (~900 lines)
 └─────────────────────────────────────────────┘
 ```
+
+### Where do my own variables go?
+
+For each variable, decide:
+
+1. **Only used inside one function?** Make it a `local` variable in that function.
+2. **Should the user be able to change it with `-X/--<OPTION>`?** Add it as a flag/option/param to `Option:config()`
+   (with an UPPERCASE name it can also be set in a `.env` file).
+3. **Otherwise** it is a global variable: put it in the section "Put your own variables here", between the header and `Option:config()`.
+   That part runs first, so options, `.env` values and script data (`$script_prefix`, `$script_install_folder`) are not known there yet:
+   a global that depends on them (e.g. `output_folder="$TMP_DIR/output"`) is set at the start of `Script:main()`.
+
+Don't reuse the names of the library's global variables (`action`, `force`, `help`, `QUIET`, `VERBOSE`, `log_file`, `script_*`, `os_*` ...).
 
 You only edit the top sections. The embedded library at the bottom provides all the utility functions.
 
